@@ -353,6 +353,62 @@ export const ACTION_REGISTRY = [
       },
     ],
   },
+  {
+    id: "media_play_pause",
+    name: "Play/Pause",
+    icon: "play-pause",
+    category: "Media",
+    defaults: { action_value: "" },
+    summary: () => "Toggles play/pause",
+    fields: [
+      {
+        type: "info",
+        text: "Toggles play/pause in the currently active Windows media session. No value needed.",
+      },
+    ],
+  },
+  {
+    id: "media_next",
+    name: "Next Track",
+    icon: "skip-forward",
+    category: "Media",
+    defaults: { action_value: "" },
+    summary: () => "Next track",
+    fields: [
+      {
+        type: "info",
+        text: "Plays the next track in the currently active Windows media session. No value needed.",
+      },
+    ],
+  },
+  {
+    id: "media_prev",
+    name: "Previous Track",
+    icon: "skip-back",
+    category: "Media",
+    defaults: { action_value: "" },
+    summary: () => "Previous track",
+    fields: [
+      {
+        type: "info",
+        text: "Plays the previous track in the currently active Windows media session. No value needed.",
+      },
+    ],
+  },
+  {
+    id: "media_stop",
+    name: "Stop",
+    icon: "square",
+    category: "Media",
+    defaults: { action_value: "" },
+    summary: () => "Stop",
+    fields: [
+      {
+        type: "info",
+        text: "Stops playback in the currently active Windows media session. No value needed.",
+      },
+    ],
+  },
 ];
 
 // Volume keys show a live level on the face and repeat while held. Both the
