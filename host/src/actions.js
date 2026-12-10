@@ -451,6 +451,31 @@ async function playAudioOnDevice(dataUrl, deviceName) {
 }
 
 // ---------------------------------------------------------------------------
+// FEATURE: Media transport — robotjs Windows media keys
+//
+// Windows has no discrete Play/Pause keys: VK_MEDIA_PLAY_PAUSE toggles, and
+// robotjs maps both audio_play and audio_pause to it. So the deck exposes one
+// Play/Pause toggle, never separate Play/Pause buttons that would lie. These
+// keys target the currently active Windows media session (SMTC) — there is
+// no per-application targeting, and no state is read back.
+// ---------------------------------------------------------------------------
+const MEDIA_KEYS = {
+  media_play_pause: "audio_play",
+  media_next: "audio_next",
+  media_prev: "audio_prev",
+  media_stop: "audio_stop",
+};
+
+// One call per dispatch, through an injected keyTap so tests can prove the
+// mapping without firing a real media key. Unknown types never call it.
+function dispatchMediaKey(type, keyTap) {
+  const key = MEDIA_KEYS[type];
+  if (!key) return false;
+  keyTap(key);
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Action executor
 // ---------------------------------------------------------------------------
 function executeAction(type, value) {
@@ -632,6 +657,16 @@ function executeAction(type, value) {
       return;
     }
 
+    // FEATURE: Media transport — robotjs media keys, current session only
+    if (type in MEDIA_KEYS) {
+      try {
+        dispatchMediaKey(type, (key) => robot.keyTap(key));
+      } catch (e) {
+        console.error(`Media ${type} failed:`, e.message);
+      }
+      return resolve();
+    }
+
     // All other actions — robotjs with 100ms settle delay
     setTimeout(() => {
       try {
@@ -731,4 +766,6 @@ module.exports = {
   getAudioSessionsSync,
   switchAudioDevice,
   playAudioOnDevice,
+  MEDIA_KEYS,
+  dispatchMediaKey,
 };

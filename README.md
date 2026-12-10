@@ -167,7 +167,8 @@ Trigger:
 - keyboard shortcuts
 - applications & URLs
 - shell commands
-- media & volume controls (hold a volume button to ramp; step size is configurable)
+- media transport (Play/Pause toggle, Next, Previous, Stop — these target the currently active Windows media session, so they control whichever app Windows has in front, e.g. Spotify, a browser tab or Media Player; an app that doesn't implement a command, such as Previous in ytm-rs, simply won't respond to that button)
+- volume controls (hold a volume button to ramp; step size is configurable)
 - audio device switching
 - soundboard (phone-only, PC-only, or both)
 - multi-action sequences and two-stack switches
