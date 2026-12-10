@@ -105,6 +105,46 @@ jobs:
         working-directory: client
         run: npm run test:viewport
 
+  # ── Job 0c: create the GitHub Release exactly once ──────────────────────
+  # Both asset jobs upload to the release this job creates. Parallel jobs
+  # racing to create the same release can conflict, so creation is serialised
+  # here and the asset jobs only attach files. The body below is the release
+  # notes for the tag being built — update the "What's new" list per release.
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: test
+    permissions:
+      contents: write
+    steps:
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "EchoDeck ${{ github.ref_name }}"
+          body: |
+            ## EchoDeck ${{ github.ref_name }}
+
+            ### 🖥️ Windows
+            Download and run `EchoDeck-Setup.exe`
+
+            ### 📱 Android
+            1. Download `echodeck-${{ github.ref_name }}.apk` below
+            2. On your phone: **Settings → Install unknown apps** → allow your browser/file manager
+            3. Open the APK and install
+
+            ### What's new
+            - New **Media** category in the Action Library: Play/Pause toggle, Next Track, Previous Track and Stop
+            - Available from both the phone and desktop action interfaces
+            - Controls the currently active Windows media session (e.g. Spotify, a browser tab or Media Player)
+            - Existing volume controls and hold-to-repeat are unchanged
+
+            Known limitations: transport controls act on whichever app Windows has in front — there is no per-app targeting — and Previous-track behaviour depends on the media player's implementation (some players, such as ytm-rs, restart the current track instead of going back).
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   # ── Job 1: Android APK ───────────────────────────────────────────────────
   # RELEASE-ONLY. The workflow now also fires on pull_request and
   # workflow_dispatch; on those refs github.ref_name is a branch/pr number,
@@ -115,7 +155,7 @@ jobs:
     name: Build Android APK
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
-    needs: test
+    needs: [test, create-release]
     permissions:
       contents: write
 
@@ -177,23 +217,28 @@ jobs:
           cp client/android/app/build/outputs/apk/release/app-release.apk \
              echodeck-${{ github.ref_name }}.apk
 
+      # Hard gate before upload: the APK must verify AND carry the expected
+      # release certificate (SHA-256 of the EchoDeck signing cert, the same
+      # identity every published release since v2.4.0 has used). An unsigned
+      # APK, a debug-signed APK, or a different keystore fails the release
+      # here instead of publishing an APK nobody can upgrade to.
+      - name: Verify APK signature
+        run: |
+          APK="echodeck-${{ github.ref_name }}.apk"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          if [ -z "$APKSIGNER" ]; then echo "::error::apksigner not found under $ANDROID_HOME/build-tools"; exit 1; fi
+          OUT=$("$APKSIGNER" verify --verbose --print-certs "$APK") || { echo "::error::apksigner verification failed for $APK"; exit 1; }
+          echo "$OUT"
+          EXPECTED_CERT_SHA256="ce77574df9d3c711e003051d91ffe415779006792a6e0962f6c0eff7d8f82701"
+          if ! echo "$OUT" | grep -qi "SHA-256 digest: $EXPECTED_CERT_SHA256"; then
+            echo "::error::$APK is not signed with the expected EchoDeck release certificate"
+            exit 1
+          fi
+          echo "APK signature verified: release certificate matches"
+
       - name: Upload APK to release
         uses: softprops/action-gh-release@v2
         with:
-          name: "EchoDeck ${{ github.ref_name }}"
-          body: |
-            ## EchoDeck ${{ github.ref_name }}
-
-            ### 🖥️ Windows
-            Download and run `EchoDeck-Setup.exe`
-
-            ### 📱 Android
-            1. Download `echodeck-${{ github.ref_name }}.apk` below
-            2. On your phone: **Settings → Install unknown apps** → allow your browser/file manager
-            3. Open the APK and install
-
-            ### What's new
-            <!-- Edit this release on GitHub to add your changelog -->
           files: echodeck-${{ github.ref_name }}.apk
           draft: false
           prerelease: false
@@ -206,7 +251,7 @@ jobs:
     name: Build Windows EXE
     runs-on: windows-latest
     if: startsWith(github.ref, 'refs/tags/')
-    needs: test
+    needs: [test, create-release]
     permissions:
       contents: write
 
@@ -247,7 +292,6 @@ jobs:
       - name: Upload EXE to release
         uses: softprops/action-gh-release@v2
         with:
-          name: "EchoDeck ${{ github.ref_name }}"
           files: host/dist/EchoDeck-Setup.exe
           draft: false
           prerelease: false

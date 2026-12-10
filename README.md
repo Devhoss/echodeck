@@ -438,7 +438,7 @@ GitHub Actions triggers two parallel jobs:
   │                         │   │                          │
   │  npm run build          │   │  npm run build (client)  │
   │  cap sync android       │   │  npm run dist (host)     │
-  │  gradlew assembleDebug  │   │  electron-builder        │
+  │  gradlew assembleRelease │   │  electron-builder        │
   └────────────┬────────────┘   └─────────────┬────────────┘
                └──────────┬──────────────────┘
                           ↓
@@ -479,10 +479,10 @@ If you want to build the APK locally without pushing a tag:
 
 ## Notes for forks
 
-- The workflow uses `GITHUB_TOKEN` which is automatically available — no secrets needed
-- The APK is debug-signed, which is fine for sideloading
+- The workflow uses `GITHUB_TOKEN` which is automatically available. The Android job additionally needs the four `ECHODECK_KEYSTORE_*` / `ECHODECK_KEY_*` secrets described below; without them the release fails rather than publishing an unsigned APK
+- The APK is signed with the dedicated EchoDeck release keystore. The keystore itself is never committed — it lives only in those GitHub secrets (and the maintainer's local keys) — and CI verifies the signature with `apksigner` before uploading, so each release APK upgrades in place over the previous one
 - Windows SmartScreen will warn on the EXE since it has no code signing certificate — click **More info → Run anyway**. This is expected for unsigned open-source apps
-- If you fork and want your own releases, no changes are needed — the workflow uses `github.ref_name` so it picks up your own tags automatically
+- If you fork and want your own releases, no workflow changes are needed — it uses `github.ref_name` so it picks up your own tags automatically; just add your own `ECHODECK_*` secrets to sign with your own key
 
 ---
 
