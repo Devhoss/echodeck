@@ -57,6 +57,8 @@ export default function ControlSheet({
   disconnectActive,
   setDisconnectActive,
   editModeApiRef,
+  keepScreenOn,
+  onToggleKeepScreenOn,
 }) {
   const sheetRef = useRef(null);
   // A closed-by-outside-tap pointer sequence gets swallowed for its pointerdown
@@ -345,6 +347,54 @@ export default function ControlSheet({
               Edit Layout
             </button>
           </div>
+        </div>
+
+        {/* FEATURE: Keep Screen On — phone-local display preference. Rendered in
+            the sheet's settings area so it can be toggled without a rebuild;
+            the wake lock itself is managed by App.jsx. */}
+        <div style={{ display: "flex", alignItems: "center" }}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={keepScreenOn}
+            aria-label="Keep Screen On"
+            title="Keep the display awake while EchoDeck is open"
+            onClick={onToggleKeepScreenOn}
+            style={{
+              ...actionButtonStyle,
+              gap: 7,
+              padding: "0 8px 0 10px",
+              color: keepScreenOn ? "#e4e4ee" : "#8a8a98",
+              borderColor: keepScreenOn ? "#3a3a4a" : "#2a2a35",
+            }}
+          >
+            <span>Keep Screen On</span>
+            <span
+              aria-hidden="true"
+              style={{
+                position: "relative",
+                width: 24,
+                height: 14,
+                borderRadius: 7,
+                background: keepScreenOn ? "#4ade80" : "#2f2f3a",
+                transition: "background 0.15s ease",
+                flexShrink: 0,
+              }}
+            >
+              <span
+                style={{
+                  position: "absolute",
+                  top: 2,
+                  left: keepScreenOn ? 12 : 2,
+                  width: 10,
+                  height: 10,
+                  borderRadius: "50%",
+                  background: keepScreenOn ? "#0b1f13" : "#8a8a98",
+                  transition: "left 0.15s ease",
+                }}
+              />
+            </span>
+          </button>
         </div>
       </div>
 

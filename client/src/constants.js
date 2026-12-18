@@ -1,5 +1,6 @@
 const PORT = 9001;
 const PAIR_STORAGE_KEY = "echodeck_pair";
+const KEEP_SCREEN_ON_STORAGE_KEY = "echodeck_keep_screen_on";
 
 // In-memory store (localStorage is blocked in Capacitor WebView sandboxes)
 let _pairedHost = null;
@@ -61,6 +62,28 @@ export function clearPairConfig() {
 
 export function getPairedToken() {
   return _pairedToken;
+}
+
+// FEATURE: Keep Screen On — persisted phone-local display preference. Defaults
+// to ON so a freshly installed native client keeps the display awake; an
+// explicit "false" survives restarts so the user's choice is respected.
+export function loadKeepScreenOn() {
+  try {
+    const raw = getStorage()?.getItem(KEEP_SCREEN_ON_STORAGE_KEY);
+    if (raw === null || raw === undefined) return true;
+    return raw !== "false";
+  } catch {
+    /* storage unavailable in this WebView sandbox */
+    return true;
+  }
+}
+
+export function saveKeepScreenOn(enabled) {
+  try {
+    getStorage()?.setItem(KEEP_SCREEN_ON_STORAGE_KEY, enabled ? "true" : "false");
+  } catch {
+    /* storage unavailable in this WebView sandbox */
+  }
 }
 
 function isNativeMobile() {

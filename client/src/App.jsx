@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
 import ReconnectingWebSocket from "reconnecting-websocket";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
+import { Capacitor } from "@capacitor/core";
+import { App as CapacitorApp } from "@capacitor/app";
+import { KeepAwake } from "@capacitor-community/keep-awake";
 import DesktopApp from "./desktop/DesktopApp.jsx";
 import {
   isPaired,
@@ -11,6 +14,8 @@ import {
   clearPairConfig,
   authFetch,
   jsonArray,
+  loadKeepScreenOn,
+  saveKeepScreenOn,
 } from "./constants.js";
 import PairingScreen from "./PairingScreen.jsx";
 import { ButtonFace, Icon } from "./icons.jsx";
@@ -480,6 +485,13 @@ export default function App() {
   // aria-expanded and the sheet's push-down slot are siblings in this column,
   // and the deck's ResizeObserver must see the sheet's box change.
   const [sheetOpen, setSheetOpen] = useState(false);
+  // FEATURE: Keep Screen On — phone-local display preference (default ON).
+  // `keepScreenOnRef` lets the single long-lived wake-lock lifecycle effect
+  // read the latest toggle without reinstalling listeners, and
+  // `keepAwakeSyncRef` is the effect's sync hook invoked on every toggle.
+  const [keepScreenOn, setKeepScreenOn] = useState(() => loadKeepScreenOn());
+  const keepScreenOnRef = useRef(keepScreenOn);
+  const keepAwakeSyncRef = useRef(null);
   const deckRef = useRef(null);
   const swipeRef = useRef(null);
   // FEATURE: Mobile customization (Task 5.3) — pull-down gesture state.
@@ -513,6 +525,83 @@ export default function App() {
     loadPairConfig();
     return getWsUrl(); // non-null if already paired
   });
+
+  // FEATURE: Keep Screen On — native-only wake lock lifecycle.
+  // Acquires KeepAwake only while `keepScreenOn` is true AND the app is in the
+  // foreground; releases it when toggled off, backgrounded, or unmounted, and
+  // re-acquires it on foreground return. Calls are serialized through `chain`
+  // so a slow plugin call can never re-enable the wake lock after a newer
+  // allowSleep(); `lastDesired` coalesces duplicate state changes (the App
+  // appStateChange and visibilitychange signals often fire together).
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    let disposed = false;
+    let active = document.visibilityState !== "hidden";
+    let lastDesired = null;
+    let chain = Promise.resolve();
+
+    const sync = () => {
+      const wantAwake = keepScreenOnRef.current && active;
+      if (wantAwake === lastDesired) return;
+      lastDesired = wantAwake;
+      chain = chain
+        .then(() => {
+          if (disposed) return;
+          return wantAwake ? KeepAwake.keepAwake() : KeepAwake.allowSleep();
+        })
+        .catch((err) => {
+          console.warn("KeepAwake update failed:", err);
+        });
+    };
+
+    keepAwakeSyncRef.current = sync;
+    sync();
+
+    const onVisibilityChange = () => {
+      active = document.visibilityState !== "hidden";
+      sync();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    let appListenerHandle = null;
+    CapacitorApp.addListener("appStateChange", ({ isActive }) => {
+      active = Boolean(isActive);
+      sync();
+    })
+      .then((handle) => {
+        if (disposed) handle.remove();
+        else appListenerHandle = handle;
+      })
+      .catch(() => {
+        /* App plugin unavailable — visibilitychange above still covers it */
+      });
+
+    return () => {
+      disposed = true;
+      keepAwakeSyncRef.current = null;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      appListenerHandle?.remove();
+      // Release the wake lock on unmount, chained behind any in-flight call so
+      // a pending keepAwake() cannot win the race and leave it held.
+      chain = chain
+        .then(() => KeepAwake.allowSleep())
+        .catch((err) => console.warn("KeepAwake release failed:", err));
+    };
+  }, []);
+
+  useEffect(() => {
+    keepScreenOnRef.current = keepScreenOn;
+    keepAwakeSyncRef.current?.();
+  }, [keepScreenOn]);
+
+  const toggleKeepScreenOn = useCallback(() => {
+    setKeepScreenOn((prev) => {
+      const next = !prev;
+      saveKeepScreenOn(next);
+      return next;
+    });
+  }, []);
 
   // Which surface this run renders. Hoisted above the effects below because
   // the phone-only global-layout fetch has to skip the desktop surface, where
@@ -1867,6 +1956,8 @@ export default function App() {
         disconnectActive={disconnectActive}
         setDisconnectActive={setDisconnectActive}
         editModeApiRef={editModeApiRef}
+        keepScreenOn={keepScreenOn}
+        onToggleKeepScreenOn={toggleKeepScreenOn}
       />
 
       {/* FEATURE: Responsive layout — one grid, one map: every tile is placed
