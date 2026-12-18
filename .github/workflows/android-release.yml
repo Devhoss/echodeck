@@ -134,12 +134,11 @@ jobs:
             3. Open the APK and install
 
             ### What's new
-            - New **Media** category in the Action Library: Play/Pause toggle, Next Track, Previous Track and Stop
-            - Available from both the phone and desktop action interfaces
-            - Controls the currently active Windows media session (e.g. Spotify, a browser tab or Media Player)
-            - Existing volume controls and hold-to-repeat are unchanged
+            - New **Keep Screen On** switching in the phone control sheet, enabled by default on Android
+            - Uses a native wake lock that releases automatically when the app is backgrounded and re-acquires when it returns
+            - Preference persists across app restarts and can be toggled off at any time without rebuilding
 
-            Known limitations: transport controls act on whichever app Windows has in front — there is no per-app targeting — and Previous-track behaviour depends on the media player's implementation (some players, such as ytm-rs, restart the current track instead of going back).
+            Known limitations: Keep Screen On applies to native mobile builds only; browser and desktop sessions are unchanged.
           draft: false
           prerelease: false
         env:
