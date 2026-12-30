@@ -134,11 +134,12 @@ jobs:
             3. Open the APK and install
 
             ### What's new
-            - New **Keep Screen On** switching in the phone control sheet, enabled by default on Android
-            - Uses a native wake lock that releases automatically when the app is backgrounded and re-acquires when it returns
-            - Preference persists across app restarts and can be toggled off at any time without rebuilding
+            - The deck no longer jumps back to the first page after a reconnect, app resume, or restart
+            - Phone remembers the page you were on and restores it as soon as the connection returns
+            - Host also remembers the last page per paired device for new connections
+            - Resume checks no longer force a reconnect on a briefly quiet (still open) socket
 
-            Known limitations: Keep Screen On applies to native mobile builds only; browser and desktop sessions are unchanged.
+            Known limitations: Host-side page memory applies after the desktop app is updated; older host builds still work with the phone's own restore.
           draft: false
           prerelease: false
         env:
