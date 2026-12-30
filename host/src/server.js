@@ -1166,6 +1166,13 @@ wss.on("connection", (ws, req) => {
     if (msg.t === "switch_page") {
       manualSwitchPausedUntil = Date.now() + 15000;
       ws.currentPage = msg.page_id;
+      if (ws.pairedDeviceId && msg.page_id) {
+        try {
+          db.setSetting(`last_page:${ws.pairedDeviceId}`, msg.page_id);
+        } catch {
+          /* memory of the last page is best-effort */
+        }
+      }
       sendState(ws, msg.page_id);
       broadcastClients();
     }
@@ -1259,8 +1266,22 @@ function sendState(ws, page_id) {
   // tail; this is the second half of that guarantee. The `pages[0]` tail keeps
   // the pre-feature behaviour for a pathological all-hidden deck (same last
   // resort as performSwitch), so `current_page` never silently disappears.
+  // A paired device that reconnects (phone slept, Wi-Fi blipped) gets the page
+  // it was last on rather than being snapped back to the first visible page.
+  // An active auto-switch rule still wins: that page is server-driven, not the
+  // user's manual choice.
+  const remembered = ws.pairedDeviceId
+    ? db.getSetting(`last_page:${ws.pairedDeviceId}`)
+    : null;
+  const rememberedPage =
+    remembered && pages.some((p) => p.id === remembered) ? remembered : null;
   const targetPage =
-    page_id || autoPageId || firstVisiblePage(pages)?.id || pages[0]?.id;
+    page_id ||
+    (activeRuleId ? autoPageId : null) ||
+    rememberedPage ||
+    autoPageId ||
+    firstVisiblePage(pages)?.id ||
+    pages[0]?.id;
   // Remember the page this socket is actually looking at. It is what the
   // widget fan-out filters on, and without it a freshly connected client has
   // no page and silently receives no live data until it switches.

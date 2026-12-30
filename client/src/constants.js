@@ -86,6 +86,25 @@ export function saveKeepScreenOn(enabled) {
   }
 }
 
+const LAST_PAGE_STORAGE_KEY = "echodeck_last_page";
+
+export function loadLastPage() {
+  try {
+    return getStorage()?.getItem(LAST_PAGE_STORAGE_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastPage(pageId) {
+  if (!pageId) return;
+  try {
+    getStorage()?.setItem(LAST_PAGE_STORAGE_KEY, String(pageId));
+  } catch {
+    /* storage unavailable in this WebView sandbox */
+  }
+}
+
 function isNativeMobile() {
   return (
     typeof window !== "undefined" && !!window.Capacitor?.isNativePlatform?.()

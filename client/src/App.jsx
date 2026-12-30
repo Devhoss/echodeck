@@ -16,6 +16,8 @@ import {
   jsonArray,
   loadKeepScreenOn,
   saveKeepScreenOn,
+  loadLastPage,
+  saveLastPage,
 } from "./constants.js";
 import PairingScreen from "./PairingScreen.jsx";
 import { ButtonFace, Icon } from "./icons.jsx";
@@ -648,8 +650,12 @@ export default function App() {
           reconnectionDelayGrowFactor: 1.5,
         });
 
+    // Re-armed on every open: the first `state` frame after a reconnect is the
+    // one that may need to restore this device's last page.
+    let restoreLastPage = true;
     const onOpen = () => {
       console.log("WS open", getWsUrl());
+      restoreLastPage = true;
       lastMessageAtRef.current = Date.now(); // reset staleness clock — a fresh open is not "silence"
       setStatus("connected");
     };
@@ -697,8 +703,27 @@ export default function App() {
         return;
       }
       if (msg.t === "state") {
+        // A fresh connection starts on the host's default page. If this device
+        // was on another page when the socket dropped, ask for it back on the
+        // first frame instead of leaving the deck snapped to page 1.
+        const restorePage = restoreLastPage ? loadLastPage() : null;
+        restoreLastPage = false;
+        const canRestorePage =
+          !!restorePage &&
+          restorePage !== msg.current_page &&
+          visibleDeckPages(msg.pages).some((p) => p.id === restorePage);
+        if (!canRestorePage) saveLastPage(msg.current_page);
         setPages(msg.pages);
         setCurrentPage(msg.current_page);
+        if (canRestorePage) {
+          try {
+            ws.send(
+              JSON.stringify({ v: 1, t: "switch_page", page_id: restorePage }),
+            );
+          } catch {
+            /* socket lost again — the next open retries the restore */
+          }
+        }
         pageButtonsCacheRef.current.set(msg.current_page, msg.buttons);
         setButtons(msg.buttons);
         // FEATURE: Live widgets — tiles for the page being switched to, with the
@@ -841,10 +866,11 @@ export default function App() {
         ws.readyState === WebSocket.CLOSED;
 
       const quietFor = now - lastMessageAtRef.current;
-      const isSilentWhileOpen =
-        ws.readyState === WebSocket.OPEN && quietFor > 8000;
 
-      if (isClosedOrClosing || isSilentWhileOpen) {
+      // Only a socket that actually closed is rebuilt here. A brief quiet spell
+      // on resume is normal (frames queue while the app is backgrounded) and
+      // forcing a reconnect on it used to reset the deck to its first page.
+      if (isClosedOrClosing) {
         // Kept: an actual reconnect is rare and is the thing you want in the
         // log when a phone drops. The per-tick "still fine" line above was not.
         console.warn(
@@ -1599,6 +1625,7 @@ export default function App() {
       return;
     }
     setCurrentPage(page_id);
+    saveLastPage(page_id);
     const cachedButtons = pageButtonsCacheRef.current.get(page_id);
     if (cachedButtons) setButtons(cachedButtons);
     wsRef.current.send(JSON.stringify({ v: 1, t: "switch_page", page_id }));
